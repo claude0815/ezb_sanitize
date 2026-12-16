@@ -17,6 +17,16 @@ from dataclasses import dataclass
 #: Ländervorwahl, die eine Nummer mit führender 0 erhält.
 LAENDERVORWAHL = "+49"
 
+#: Ortsvorwahl ohne 0 (Bremen). Nummern ohne 0 und ohne + am Anfang erhalten
+#: sie automatisch; Nummern, die schon mit ihr beginnen, nur die
+#: Ländervorwahl. Leer ("") schaltet diese Ergänzung ab.
+ORTSVORWAHL = "421"
+
+#: Länge einer Ortsnummer ohne Vorwahl, die ergänzt wird. Längere Nummern
+#: sind z. B. Mobilnummern ohne 0 und werden nicht ergänzt.
+ORTSNUMMER_MIN_ZIFFERN = 5
+ORTSNUMMER_MAX_ZIFFERN = 8
+
 #: Erlaubte Anzahl Ziffern nach der Ländervorwahl bei deutschen Nummern.
 DE_MIN_ZIFFERN = 6
 DE_MAX_ZIFFERN = 12
@@ -189,7 +199,8 @@ def bereinige_telefon(wert: str) -> str:
 
     Prüft nicht, ob das Ergebnis vollständig ist (siehe ``ist_vollstaendig``).
     Die führende 0 wird nur durch die Ländervorwahl ersetzt, sie geht nie
-    ersatzlos verloren.
+    ersatzlos verloren. Nummern ohne 0 und ohne + erhalten die Ortsvorwahl,
+    wenn sie die Länge einer Ortsnummer haben.
     """
     text = wert.strip()
     if not text:
@@ -207,7 +218,29 @@ def bereinige_telefon(wert: str) -> str:
         nummer = LAENDERVORWAHL + nummer[1:]
     if nummer.startswith(LAENDERVORWAHL + "0"):
         nummer = LAENDERVORWAHL + nummer[len(LAENDERVORWAHL) + 1 :]
+    if nummer and not nummer.startswith("+"):
+        nummer = _ortsvorwahl_ergaenzen(nummer)
     return nummer
+
+
+def _ortsvorwahl_ergaenzen(ziffern: str) -> str:
+    """Ergänzt eine Ortsnummer ohne 0 und ohne + um die Vorwahl.
+
+    ``123456`` wird zu ``+49421123456``, ``421 123456`` zu ``+49421123456``.
+    Passt die Länge nicht zu einer Ortsnummer, bleibt die Nummer unverändert
+    und führt zu einer Rückfrage.
+    """
+    if not ORTSVORWAHL:
+        return ziffern
+    if ziffern.startswith(ORTSVORWAHL):
+        teilnehmer, vorne = ziffern[len(ORTSVORWAHL) :], LAENDERVORWAHL
+    else:
+        teilnehmer, vorne = ziffern, LAENDERVORWAHL + ORTSVORWAHL
+    if teilnehmer.startswith("0"):
+        return ziffern
+    if ORTSNUMMER_MIN_ZIFFERN <= len(teilnehmer) <= ORTSNUMMER_MAX_ZIFFERN:
+        return vorne + ziffern
+    return ziffern
 
 
 def ist_vollstaendig(nummer: str) -> bool:
@@ -219,6 +252,12 @@ def _unvollstaendig_grund(nummer: str) -> str | None:
     if nummer in ("", "+"):
         return "enthält keine Ziffern"
     if not nummer.startswith("+"):
+        if ORTSVORWAHL:
+            return (
+                "beginnt weder mit 0 noch mit +, und die Länge passt nicht zu einer "
+                f"Ortsnummer ({ORTSNUMMER_MIN_ZIFFERN} bis {ORTSNUMMER_MAX_ZIFFERN} Ziffern): "
+                "Vorwahl oder führende 0 fehlt"
+            )
         return "beginnt weder mit 0 noch mit +: Vorwahl oder führende 0 fehlt"
     ziffern = nummer[1:]
     if not (ziffern.isascii() and ziffern.isdigit()):

@@ -140,7 +140,8 @@ class TelefonTabellen(unittest.TestCase):
         # „0170 1234567 (Mutter)“ wird abweichend von der Anforderung ohne
         # Rückfrage bereinigt, siehe Klasse Zusatztext.
         ("0421 123456 App. 12", "Buchstaben", "+49421123456"),
-        ("123456", "Vorwahl", None),
+        # „123456“ erhält abweichend von der Anforderung ohne Rückfrage die
+        # Ortsvorwahl, siehe Klasse Ortsvorwahl.
         ("0421 123456 / 0170 1234567", "mehrere Nummern", None),
         ("0421 123456 / 57", "mehrere Nummern", None),
         ("1,70123E+09", "Excel", None),
@@ -171,6 +172,8 @@ class Telefon(unittest.TestCase):
 
     def test_konstanten_am_anfang_des_moduls(self):
         self.assertEqual(regeln.LAENDERVORWAHL, "+49")
+        self.assertEqual(regeln.ORTSVORWAHL, "421")
+        self.assertEqual((regeln.ORTSNUMMER_MIN_ZIFFERN, regeln.ORTSNUMMER_MAX_ZIFFERN), (5, 8))
         self.assertEqual((regeln.DE_MIN_ZIFFERN, regeln.DE_MAX_ZIFFERN), (6, 12))
         self.assertEqual((regeln.INT_MIN_ZIFFERN, regeln.INT_MAX_ZIFFERN), (8, 15))
 
@@ -208,8 +211,8 @@ class Telefon(unittest.TestCase):
         self.assertFalse(pruefe_telefon("000421 123456").ok)
         self.assertFalse(pruefe_telefon("+49 00421 123456").ok)
 
-    def test_ohne_0_und_plus_wird_49_nicht_ergaenzt(self):
-        for eingabe in ("421 123456", "1701234567", "4912345678901"):
+    def test_ohne_0_und_plus_und_ohne_ortsnummernlaenge_kein_49(self):
+        for eingabe in ("1234", "123456789", "1701234567", "4912345678901"):
             with self.subTest(eingabe=eingabe):
                 ergebnis = pruefe_telefon(eingabe)
                 self.assertFalse(ergebnis.ok)
@@ -345,6 +348,66 @@ class Zusatztext(unittest.TestCase):
                 self.assertIsNone(ergebnis.vorschlag)
 
 
+class Ortsvorwahl(unittest.TestCase):
+    """Nummern, die nicht mit +, 0 oder 421 beginnen, erhalten ohne Rückfrage
+    +49421; Nummern, die mit 421 beginnen, +49 (abweichend von der
+    Anforderung so gewünscht)."""
+
+    def test_ortsnummern_werden_ergaenzt(self):
+        for eingabe, erwartet in (
+            ("123456", "+49421123456"),
+            ("36 12 34", "+49421361234"),
+            ("12345", "+4942112345"),
+            ("12345678", "+4942112345678"),
+            ("Mutter: 123456", "+49421123456"),
+            ("421 123456", "+49421123456"),
+            ("421/12345678", "+4942112345678"),
+            ("(421) 36 12 34", "+49421361234"),
+        ):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertTrue(ergebnis.ok, ergebnis.gruende)
+                self.assertEqual(ergebnis.wert, erwartet)
+
+    def test_unpassende_laengen_bleiben_rueckfrage(self):
+        for eingabe, vorschlag in (
+            ("1234", None),  # zu kurz für eine Ortsnummer
+            ("123456789", None),  # zu lang für eine Ortsnummer
+            ("170 1234567", "+491701234567"),  # Mobilnummer ohne 0
+            ("49 170 1234567", "+491701234567"),  # Ländervorwahl ohne +
+            ("421 1234", None),  # nach 421 zu kurz
+            ("421 0123456", None),  # nach 421 folgt eine 0
+        ):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertFalse(ergebnis.ok)
+                self.assertEqual(ergebnis.vorschlag, vorschlag)
+
+    def test_mehrere_ortsnummern(self):
+        self.assertIn("enthält vermutlich mehrere Nummern", pruefe_telefon("123456 / 654321").gruende)
+
+    def test_zufaellige_ortsnummern(self):
+        zufall = random.Random(421)
+        for _ in range(1000):
+            laenge = zufall.randint(1, 12)
+            ziffern = str(zufall.randint(1, 9)) + "".join(str(zufall.randint(0, 9)) for _ in range(laenge - 1))
+            ergebnis = bereinige_telefon(ziffern)
+            with self.subTest(ziffern=ziffern):
+                if ziffern.startswith("421"):
+                    rest = ziffern[3:]
+                    passt = 5 <= len(rest) <= 8 and not rest.startswith("0")
+                    self.assertEqual(ergebnis, "+49" + ziffern if passt else ziffern)
+                else:
+                    self.assertEqual(ergebnis, "+49421" + ziffern if 5 <= len(ziffern) <= 8 else ziffern)
+
+    def test_ortsvorwahl_kommt_aus_der_konstante(self):
+        with mock.patch.object(regeln, "ORTSVORWAHL", "30"):
+            self.assertEqual(bereinige_telefon("123456"), "+4930123456")
+            self.assertEqual(bereinige_telefon("30 123456"), "+4930123456")
+        with mock.patch.object(regeln, "ORTSVORWAHL", ""):
+            self.assertFalse(pruefe_telefon("123456").ok)
+
+
 class FuehrendeNull(unittest.TestCase):
     """Die führende 0 wird nur durch +49 ersetzt und geht nie ersatzlos verloren."""
 
@@ -365,7 +428,6 @@ class FuehrendeNull(unittest.TestCase):
         """Nur 0, 00 oder (0) am Anfang werden ersetzt, alle übrigen Ziffern
         bleiben vollständig und in derselben Reihenfolge erhalten."""
         erwartung = {
-            "": "{}",
             "+": "+{}",
             "0": "+49{}",
             "00": "+{}",
