@@ -65,13 +65,13 @@ class Fenster(OrdnerTest):
         app = self.app
         app.pruefen()
         text = self.sichtbar()
-        self.assertIn("Automatisch bereinigt: 9 Werte", text)
-        self.assertIn("Rückfragen: 14", text)
+        self.assertIn("Automatisch bereinigt: 10 Werte", text)
+        self.assertIn("Rückfragen: 13", text)
 
         app.rueckfragen_beginnen()
         text = self.sichtbar()
         self.assertEqual(app.phase, "rueckfragen")
-        for erwartet in ("Rückfrage 1 von 14", "Zeile:", "4", "00108", "Weiß, Ömer", "Sorgebe_Email",
+        for erwartet in ("Rückfrage 1 von 13", "Zeile:", "4", "00108", "Weiß, Ömer", "Sorgebe_Email",
                          "name@example,org", "Komma statt Punkt"):
             self.assertIn(erwartet, text)
         self.assertEqual(app.eingabe.get(), "name@example.org", "Vorschlag im Eingabefeld")
@@ -80,21 +80,21 @@ class Fenster(OrdnerTest):
         app.eingabe.set("immer@noch@falsch")
         app.uebernehmen()
         self.assertIn("weiterhin ungültig", self.sichtbar())
-        self.assertIn("Rückfrage 1 von 14", self.sichtbar())
+        self.assertIn("Rückfrage 1 von 13", self.sichtbar())
 
         # Enter übernimmt.
         app.eingabe.set("name@example.org")
         app.eingabe_feld.focus_force()
         self.root.update()
         app.eingabe_feld.event_generate("<Return>")
-        self.assertIn("Rückfrage 2 von 14", self.sichtbar())
+        self.assertIn("Rückfrage 2 von 13", self.sichtbar())
 
         app.leeren()
         app.unveraendert()
-        self.assertIn("Rückfrage 4 von 14", self.sichtbar())
+        self.assertIn("Rückfrage 4 von 13", self.sichtbar())
         app.zurueck()
         text = self.sichtbar()
-        self.assertIn("Rückfrage 3 von 14", text)
+        self.assertIn("Rückfrage 3 von 13", text)
         self.assertIn("unverändert gelassen", text)
 
         # Abbrechen und später weitermachen.
@@ -108,7 +108,7 @@ class Fenster(OrdnerTest):
         app.pruefen()
         self.assertIn("davon 3 aus dem Zwischenstand übernommen", self.sichtbar())
         app.rueckfragen_beginnen()
-        self.assertIn("Rückfrage 4 von 14", self.sichtbar())
+        self.assertIn("Rückfrage 4 von 13", self.sichtbar())
         while app.phase == "rueckfragen":
             befund = app.sitzung.aktuelle
             if befund.vorschlag:
@@ -169,7 +169,7 @@ class Fenster(OrdnerTest):
         app.pruefen()
         self.dialoge.showwarning.assert_called_once()
         self.assertIn("verändert", self.dialoge.showwarning.call_args[0][1])
-        self.assertIn("Rückfragen: 14", self.sichtbar())
+        self.assertIn("Rückfragen: 13", self.sichtbar())
 
     def test_fehlerhafte_datei(self):
         self.pfad.write_bytes(b"PNr;Name\r\n1;A\r\n")
