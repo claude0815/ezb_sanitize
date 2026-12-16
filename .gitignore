@@ -1,0 +1,5 @@
+*.csv
+*_zwischenstand.json
+*.tmp
+!tests/beispieldaten/*.csv
+__pycache__/
