@@ -60,6 +60,11 @@ Unter Windows ggf. `py bereinigen.py`, unter macOS und Linux ggf.
   `PNr;Sorgebe_Nachname;Sorgebe_Vorname;Sorgebe_Email;Sorgebe_Telefon;Sorgebe_Mobil`
 - Die Spalten werden über ihren Namen gefunden (Reihenfolge egal). Weitere
   Spalten sind erlaubt und bleiben unverändert.
+- Je nach Export heißen die Spalten auch mit angehängter 2, z. B.
+  `Sorgebe_Email2` oder `PNr2`. Sie haben dieselbe Bedeutung und werden genauso
+  geprüft. Stehen beide Varianten in einer Datei (`Sorgebe_Email` und
+  `Sorgebe_Email2`), werden beide geprüft; Rückfragen zur `2`-Spalte zeigen den
+  Namen aus `Sorgebe_Nachname2` und `Sorgebe_Vorname2`.
 - Zeichenkodierung UTF-8 (mit oder ohne BOM) oder Windows-1252. Andere
   Kodierungen werden abgelehnt, statt zu raten.
 - Alle Werte bleiben Text, führende Nullen (z. B. in `PNr`) bleiben erhalten.
