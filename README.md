@@ -122,8 +122,10 @@ Buchstaben, höchstens 64 Zeichen vor dem `@` und 254 Zeichen insgesamt.
 4. Eine `0` direkt nach `+49` wird entfernt.
 
 Nachgefragt wird, wenn die Nummer danach nicht vollständig ist, Buchstaben
-enthält, vermutlich mehrere Nummern enthält oder ein `+` nicht am Anfang steht.
-Nummern ohne `0` und ohne `+` am Anfang erhalten nie automatisch `+49`.
+enthält, vermutlich mehrere Nummern enthält, ein `+` nicht am Anfang steht oder
+die beiden Nullen eines `00` durch andere Zeichen getrennt sind (z. B.
+`0 0421 123456`). Nummern ohne `0` und ohne `+` am Anfang erhalten nie
+automatisch `+49`.
 
 Ländervorwahl und Längengrenzen stehen als Konstanten am Anfang von
 `kontaktbereinigung/regeln.py`.
@@ -153,6 +155,10 @@ Zusätzlich getroffene Entscheidungen:
   am Rand erkannt.
 - Nach `+49` darf auch nach der Bereinigung keine weitere `0` folgen, sonst
   wird nachgefragt.
+- `00` gilt nur dann als Auslandsvorwahl, wenn die beiden Nullen im Feld direkt
+  nebeneinanderstehen. Bei `0 0421 123456`, `0-0170 …` oder `(0) 0421 …` wird
+  ohne Vorschlag nachgefragt, weil sonst still eine Auslandsnummer entstünde
+  (hier `+421…`), obwohl ebenso gut eine 0 zu viel dastehen kann.
 - Von Excel in Exponentialschreibweise umgewandelte Nummern werden erkannt
   und erhalten nie einen Vorschlag.
 - Das **Protokoll** wird in UTF-8 mit BOM geschrieben, damit Excel Umlaute

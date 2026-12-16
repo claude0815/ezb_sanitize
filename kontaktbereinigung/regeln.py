@@ -46,6 +46,7 @@ EMAIL_MAX_GESAMT = 254
 
 ZIFFERN = "0123456789"
 
+_ZIFFER = re.compile(r"[0-9]")
 _NICHT_ZIFFER = re.compile(r"[^0-9]")
 _NULL_IN_KLAMMERN = re.compile(r"\(\s*0\s*\)")
 _BUCHSTABEN = re.compile(r"[^\W\d_]+")
@@ -264,7 +265,13 @@ def pruefe_telefon(wert: str) -> Pruefergebnis:
     mehrere = _mehrere_nummern(text)
     if mehrere:
         gruende.append("enthält vermutlich mehrere Nummern")
-    if not buchstaben and not mehrere:
+    getrennt = _getrennte_nullen(text)
+    if getrennt:
+        gruende.append(
+            "beginnt mit zwei getrennten Nullen: unklar, ob „00“ für eine Auslandsvorwahl "
+            "gemeint ist oder eine 0 zu viel dasteht"
+        )
+    if not (buchstaben or mehrere or getrennt):
         grund = _unvollstaendig_grund(nummer)
         if grund:
             gruende.append(grund)
@@ -272,9 +279,22 @@ def pruefe_telefon(wert: str) -> Pruefergebnis:
     if not gruende:
         return Pruefergebnis(nummer)
     vorschlag = None
-    if not (mehrere or ungewoehnlich):
+    if not (mehrere or ungewoehnlich or getrennt):
         vorschlag = _vorschlag_telefon(text, nummer, buchstaben)
     return Pruefergebnis(nummer, tuple(gruende), vorschlag)
+
+
+def _getrennte_nullen(text: str) -> bool:
+    """Beginnt die Nummer mit 00, obwohl die beiden Nullen im Feld durch
+    andere Zeichen getrennt sind (z. B. „0 0421 123456“)?
+
+    Nach der Bereinigung würde daraus eine Auslandsnummer (hier +421…),
+    obwohl ebenso gut eine 0 zu viel dastehen kann.
+    """
+    if text.startswith("+") or not _NICHT_ZIFFER.sub("", text).startswith("00"):
+        return False
+    erste = _ZIFFER.search(text)
+    return not text.startswith("00", erste.start())
 
 
 def _mehrere_nummern(text: str) -> bool:

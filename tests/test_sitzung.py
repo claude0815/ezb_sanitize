@@ -63,6 +63,16 @@ class Rueckfragen(unittest.TestCase):
         self.assertEqual(befund.entscheidung.neu, "+491701234567")
         self.assertEqual(befund.entscheidung.art, Art.KORRIGIERT)
 
+    def test_getrennte_nullen_werden_auch_bei_eingabe_abgelehnt(self):
+        s = oeffnen()
+        while s.aktuelle.spalte == "Sorgebe_Email":
+            s.leeren()
+        position = s.position
+        ergebnis = s.uebernehmen("0 0421 123456")
+        self.assertFalse(ergebnis.ok)
+        self.assertEqual(s.position, position)
+        self.assertIsNone(s.aktuelle.entscheidung)
+
     def test_email_eingabe_wird_getrimmt(self):
         s = oeffnen()
         befund = s.aktuelle

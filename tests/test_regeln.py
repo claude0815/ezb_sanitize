@@ -235,6 +235,33 @@ class Telefon(unittest.TestCase):
             with self.subTest(eingabe=eingabe):
                 self.assertTrue(pruefe_telefon(eingabe).ok)
 
+    def test_getrennte_nullen_am_anfang(self):
+        """„0 0421 …“ würde sonst still zur Auslandsnummer +421… werden."""
+        for eingabe in ("0 0421 123456", "0-0170 1234567", "0/0049 170 1234567", "(0) 0421 123456", "0 0 421 123456"):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertFalse(ergebnis.ok)
+                self.assertTrue(any("getrennten Nullen" in g for g in ergebnis.gruende), ergebnis.gruende)
+                self.assertIsNone(ergebnis.vorschlag)
+
+    def test_zusammenhaengende_nullen_bleiben_automatisch(self):
+        for eingabe, erwartet in (
+            ("0043 660 1234567", "+436601234567"),
+            ("(0043) 660 1234567", "+436601234567"),
+            ("00 43 660 1234567", "+436601234567"),
+            ("0049 (0)170 1234567", "+491701234567"),
+            ("(0)421 123456", "+49421123456"),
+        ):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertTrue(ergebnis.ok, ergebnis.gruende)
+                self.assertEqual(ergebnis.wert, erwartet)
+
+    def test_getrennte_nullen_ergeben_keinen_vorschlag_aus_teilen(self):
+        ergebnis = pruefe_telefon("Mutter: 0 0421 123456")
+        self.assertFalse(ergebnis.ok)
+        self.assertIsNone(ergebnis.vorschlag)
+
     def test_buchstaben_zwei_nummern_kein_vorschlag(self):
         ergebnis = pruefe_telefon("Mutter 0170 1234567 Vater 0171 7654321")
         self.assertFalse(ergebnis.ok)
