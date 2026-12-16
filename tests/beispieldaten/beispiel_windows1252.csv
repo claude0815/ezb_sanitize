@@ -1,0 +1,11 @@
+PNr;Sorgebe_Nachname;Sorgebe_Vorname;Sorgebe_Email;Sorgebe_Telefon;Sorgebe_Mobil;Klasse
+00017;Müller;Jürgen;juergen.mueller@example.org;0421 / 123456;0170-123 45 67;5a
+00042;Schäfer;Anna; anna.schaefer@example.org ;+49 170 1234567;+49 (0)170 1234567;5a
+00108;Weiß;Ömer;name@example,org;+49 0170 1234567;0049 170 1234567;6b
+00109;Groß;Lea;name @example.org;0043 660 1234567;+39 06 12345678;6b
+01234;Kühn;Max;name(at)example.org;170 1234567;49 170 1234567;7c
+00001;Öztürk;Elif;Vorname Name <name@example.org>;0170 1234567 (Mutter);0421 123456 App. 12;7c
+00002;Bäcker;Paul;name@example;123456;0421 123456 / 0170 1234567;8a
+00003;Lindner;Zoë;a@example.org, b@example.org;0421 123456 / 57;1,70123E+09;8a
+00004;Fröhlich;Sören;;;;9b
+00123;Becker;Jörg;joerg.becker@example.com;+491701234567;+436601234567;10a

@@ -1,0 +1,2 @@
+# Beispieldaten byteweise unverändert lassen (Kodierung, BOM, Zeilenenden).
+tests/beispieldaten/*.csv -text
