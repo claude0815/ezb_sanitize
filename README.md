@@ -121,11 +121,24 @@ Buchstaben, höchstens 64 Zeichen vor dem `@` und 254 Zeichen insgesamt.
 3. Eine einzelne `0` am Anfang wird zu `+49`.
 4. Eine `0` direkt nach `+49` wird entfernt.
 
-Nachgefragt wird, wenn die Nummer danach nicht vollständig ist, Buchstaben
-enthält, vermutlich mehrere Nummern enthält, ein `+` nicht am Anfang steht oder
-die beiden Nullen eines `00` durch andere Zeichen getrennt sind (z. B.
-`0 0421 123456`). Nummern ohne `0` und ohne `+` am Anfang erhalten nie
-automatisch `+49`.
+Zusätze in Buchstaben wie `(Mutter)`, `Tel.:` oder `privat` werden ohne
+Rückfrage entfernt, wenn daneben genau eine eindeutige Nummer steht:
+`0170 1234567 (Mutter)` → `+491701234567`. Der ursprüngliche Wert bleibt im
+Protokoll und im Backup erhalten.
+
+Nachgefragt wird, wenn
+
+- die Nummer nach der Bereinigung nicht vollständig ist,
+- neben den Buchstaben weitere Ziffern stehen (`0421 123456 App. 12`) oder
+  das Feld nur Text enthält (`k.A.`),
+- ein Buchstabe direkt an einer Ziffer steht (`0170 123456O`, vielleicht O
+  statt 0),
+- das Feld vermutlich mehrere Nummern enthält,
+- ein `+` nicht am Anfang steht oder
+- die beiden Nullen eines `00` durch andere Zeichen getrennt sind
+  (`0 0421 123456`).
+
+Nummern ohne `0` und ohne `+` am Anfang erhalten nie automatisch `+49`.
 
 Ländervorwahl und Längengrenzen stehen als Konstanten am Anfang von
 `kontaktbereinigung/regeln.py`.
@@ -146,6 +159,11 @@ In der Anforderung mit (A) markierte Punkte wurden so umgesetzt:
   mit der nächsten noch offenen weiter.
 - Schließen des Fensters während der Rückfragen oder in der Zusammenfassung
   wirkt wie „Abbrechen und später weitermachen“.
+
+Abweichend von der Anforderung (so gewünscht): Buchstaben in einem
+Telefonfeld führen nicht mehr in jedem Fall zu einer Rückfrage. Steht neben
+dem Text genau eine eindeutige Nummer, wird der Text ohne Rückfrage entfernt
+(siehe „Regeln im Überblick“).
 
 Zusätzlich getroffene Entscheidungen:
 

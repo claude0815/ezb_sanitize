@@ -137,7 +137,8 @@ class TelefonTabellen(unittest.TestCase):
     RUECKFRAGEN = [
         ("170 1234567", "führende 0 fehlt", "+491701234567"),
         ("49 170 1234567", "weder mit 0 noch mit +", "+491701234567"),
-        ("0170 1234567 (Mutter)", "Buchstaben", "+491701234567"),
+        # „0170 1234567 (Mutter)“ wird abweichend von der Anforderung ohne
+        # Rückfrage bereinigt, siehe Klasse Zusatztext.
         ("0421 123456 App. 12", "Buchstaben", "+49421123456"),
         ("123456", "Vorwahl", None),
         ("0421 123456 / 0170 1234567", "mehrere Nummern", None),
@@ -267,11 +268,6 @@ class Telefon(unittest.TestCase):
         self.assertFalse(ergebnis.ok)
         self.assertIsNone(ergebnis.vorschlag)
 
-    def test_buchstaben_mit_ländervorwahl(self):
-        ergebnis = pruefe_telefon("Tel.: +49 170 1234567")
-        self.assertFalse(ergebnis.ok)
-        self.assertEqual(ergebnis.vorschlag, "+491701234567")
-
     def test_vorschlagsregeln(self):
         self.assertEqual(pruefe_telefon("1512345678").vorschlag, "+491512345678")
         self.assertEqual(pruefe_telefon("16012345678").vorschlag, "+4916012345678")
@@ -297,6 +293,56 @@ class Telefon(unittest.TestCase):
         for eingabe, _grund, vorschlag in TelefonTabellen.RUECKFRAGEN:
             if vorschlag:
                 self.assertTrue(pruefe_telefon(vorschlag).ok)
+
+
+class Zusatztext(unittest.TestCase):
+    """Buchstaben neben einer eindeutigen Nummer sind nur ein Zusatz und werden
+    ohne Rückfrage entfernt (abweichend von der Anforderung so gewünscht)."""
+
+    def test_zusatz_wird_ohne_rueckfrage_entfernt(self):
+        for eingabe, erwartet in (
+            ("0170 1234567 (Mutter)", "+491701234567"),
+            ("Mutter: 0421/123456", "+49421123456"),
+            ("Tel.: +49 170 1234567", "+491701234567"),
+            ("Handy 0170-123 45 67 privat", "+491701234567"),
+            ("0043 660 1234567 (Vater, Österreich)", "+436601234567"),
+            ("dienstl. 0421 123456", "+49421123456"),
+        ):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertTrue(ergebnis.ok, ergebnis.gruende)
+                self.assertEqual(ergebnis.wert, erwartet)
+
+    def test_weitere_ziffern_neben_dem_zusatz(self):
+        ergebnis = pruefe_telefon("0421 123456 App. 12")
+        self.assertFalse(ergebnis.ok)
+        self.assertEqual(ergebnis.vorschlag, "+49421123456")
+        ergebnis = pruefe_telefon("Mutter 0170 1234567 Vater 0171 7654321")
+        self.assertFalse(ergebnis.ok)
+        self.assertIsNone(ergebnis.vorschlag)
+
+    def test_buchstaben_direkt_an_ziffern(self):
+        """O statt 0 oder l statt 1 darf nicht still eine Ziffer kosten."""
+        for eingabe in ("0170 123456O", "0170 12345l7", "O170 1234567", "Handy0170 1234567"):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertFalse(ergebnis.ok)
+                self.assertTrue(any("direkt an Ziffern" in g for g in ergebnis.gruende), ergebnis.gruende)
+                self.assertIsNone(ergebnis.vorschlag)
+
+    def test_nummer_im_zusatz_wird_normal_geprueft(self):
+        ergebnis = pruefe_telefon("Mutter 170 1234567")
+        self.assertFalse(ergebnis.ok)
+        self.assertTrue(any("führende 0 fehlt" in g for g in ergebnis.gruende))
+        self.assertEqual(ergebnis.vorschlag, "+491701234567")
+        self.assertFalse(pruefe_telefon("Mutter: 0421 123456 / 0170 1234567").ok)
+
+    def test_nur_text_ohne_ziffern(self):
+        for eingabe in ("k.A.", "siehe Mutter", "keine"):
+            with self.subTest(eingabe=eingabe):
+                ergebnis = pruefe_telefon(eingabe)
+                self.assertFalse(ergebnis.ok)
+                self.assertIsNone(ergebnis.vorschlag)
 
 
 class FuehrendeNull(unittest.TestCase):

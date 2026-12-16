@@ -50,6 +50,7 @@ _ZIFFER = re.compile(r"[0-9]")
 _NICHT_ZIFFER = re.compile(r"[^0-9]")
 _NULL_IN_KLAMMERN = re.compile(r"\(\s*0\s*\)")
 _BUCHSTABEN = re.compile(r"[^\W\d_]+")
+_BUCHSTABE_AN_ZIFFER = re.compile(r"\d[^\W\d_]|[^\W\d_]\d")
 _EXCEL_ZAHL = re.compile(r"[0-9]+(?:[.,][0-9]+)?[eE]\+?[0-9]+")
 #: Zeichen, die beim Zerlegen an Buchstaben am Rand eines Teils übrig bleiben.
 _RANDZEICHEN = " \t\r\n.:,;/|-–—_"
@@ -253,9 +254,19 @@ def pruefe_telefon(wert: str) -> Pruefergebnis:
             ("von Excel in eine Zahl umgewandelt (z. B. 1,70123E+09), dabei sind Ziffern verloren gegangen",),
         )
 
-    gruende: list[str] = []
     buchstaben = any(z.isalpha() for z in text)
-    if buchstaben:
+    an_ziffern = bool(_BUCHSTABE_AN_ZIFFER.search(text))
+    if buchstaben and not an_ziffern:
+        # Buchstaben sind nur ein Zusatz wie „(Mutter)“ oder „Tel.:“, wenn
+        # genau ein Teil des Felds Ziffern enthält. Dann zählt nur dieser Teil.
+        teile = _nummernteile(text)
+        if len(teile) == 1:
+            return pruefe_telefon(teile[0])
+
+    gruende: list[str] = []
+    if an_ziffern:
+        gruende.append("Buchstaben stehen direkt an Ziffern (vielleicht O statt 0 oder l statt 1)")
+    elif buchstaben:
         gruende.append("enthält Buchstaben")
     ungewoehnlich = any(z.isdigit() and z not in ZIFFERN for z in text)
     if ungewoehnlich:
@@ -279,9 +290,15 @@ def pruefe_telefon(wert: str) -> Pruefergebnis:
     if not gruende:
         return Pruefergebnis(nummer)
     vorschlag = None
-    if not (mehrere or ungewoehnlich or getrennt):
+    if not (mehrere or ungewoehnlich or getrennt or an_ziffern):
         vorschlag = _vorschlag_telefon(text, nummer, buchstaben)
     return Pruefergebnis(nummer, tuple(gruende), vorschlag)
+
+
+def _nummernteile(text: str) -> list[str]:
+    """Zerlegt das Feld an Buchstaben und liefert die Teile mit Ziffern."""
+    teile = (teil.strip(_RANDZEICHEN) for teil in _BUCHSTABEN.split(text))
+    return [teil for teil in teile if any(z.isdigit() for z in teil)]
 
 
 def _getrennte_nullen(text: str) -> bool:
@@ -309,11 +326,7 @@ def _mehrere_nummern(text: str) -> bool:
 
 def _vorschlag_telefon(text: str, nummer: str, buchstaben: bool) -> str | None:
     if buchstaben:
-        kandidaten = []
-        for teil in _BUCHSTABEN.split(text):
-            ergebnis = pruefe_telefon(teil.strip(_RANDZEICHEN))
-            if ergebnis.ok and ergebnis.wert:
-                kandidaten.append(ergebnis.wert)
+        kandidaten = [e.wert for e in map(pruefe_telefon, _nummernteile(text)) if e.ok]
         return kandidaten[0] if len(kandidaten) == 1 else None
 
     if ist_vollstaendig(nummer):
