@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from .csvdatei import CsvDatei, lies_datei
+from .csvdatei import CsvDatei, anhang, bedeutung, lies_datei
 from .regeln import PRUEFUNG_JE_SPALTE, Pruefergebnis
 
 ZEITFORMAT = "%Y-%m-%d %H:%M:%S"
@@ -116,21 +116,27 @@ class Sitzung:
     def _pruefen(self) -> None:
         datei = self.datei
         zeitpunkt = self.uhr()
-        spalten = sorted(PRUEFUNG_JE_SPALTE, key=lambda s: datei.spalten[s])
+        spalten = sorted(
+            (s for s in datei.spalten if bedeutung(s) in PRUEFUNG_JE_SPALTE), key=lambda s: datei.spalten[s]
+        )
         for index, satz in enumerate(datei.datensaetze):
             if satz.leer:
                 continue
             for spalte in spalten:
                 alt = datei.wert(satz, spalte)
-                ergebnis = PRUEFUNG_JE_SPALTE[spalte](alt)
+                ergebnis = _pruefung(spalte)(alt)
+                satz_anhang = anhang(spalte)
                 if ergebnis.ok and ergebnis.wert == alt:
                     continue
                 befund = Befund(
                     index=index,
                     zeile=satz.zeile,
                     spalte=spalte,
-                    pnr=datei.wert(satz, "PNr"),
-                    name=_name(datei.wert(satz, "Sorgebe_Nachname"), datei.wert(satz, "Sorgebe_Vorname")),
+                    pnr=datei.wert_passend(satz, "PNr", satz_anhang),
+                    name=_name(
+                        datei.wert_passend(satz, "Sorgebe_Nachname", satz_anhang),
+                        datei.wert_passend(satz, "Sorgebe_Vorname", satz_anhang),
+                    ),
                     alt=alt,
                     zeitpunkt=zeitpunkt,
                 )
@@ -159,7 +165,7 @@ class Sitzung:
         return self.offene == 0
 
     def pruefe_eingabe(self, befund: Befund, eingabe: str) -> Pruefergebnis:
-        return PRUEFUNG_JE_SPALTE[befund.spalte](eingabe)
+        return _pruefung(befund.spalte)(eingabe)
 
     def uebernehmen(self, eingabe: str) -> Pruefergebnis:
         """Prüft die Eingabe für die aktuelle Rückfrage nach denselben Regeln.
@@ -309,6 +315,11 @@ class Sitzung:
             ergebnis = self.pruefe_eingabe(befund, neu)
             return ergebnis.ok and ergebnis.wert == neu and neu not in ("", befund.alt)
         return False
+
+
+def _pruefung(spalte: str) -> Callable[[str], Pruefergebnis]:
+    """Prüfregel einer Spalte, auch mit Anhang („Sorgebe_Email2“)."""
+    return PRUEFUNG_JE_SPALTE[bedeutung(spalte)]
 
 
 def _name(nachname: str, vorname: str) -> str:

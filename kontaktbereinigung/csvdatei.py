@@ -32,6 +32,11 @@ PFLICHTSPALTEN = (
     "Sorgebe_Mobil",
 )
 
+#: Je nach Export heißen die Spalten auch mit angehängter 2, z. B.
+#: „Sorgebe_Email2“. Sie haben dieselbe Bedeutung und werden genauso geprüft.
+#: Enthält eine Datei beide Varianten, werden beide geprüft.
+SPALTEN_ANHAENGE = ("", "2")
+
 #: Höchstzahl der Zeilennummern, die eine Fehlermeldung aufzählt.
 MAX_GEMELDETE_ZEILEN = 20
 
@@ -71,7 +76,8 @@ class CsvDatei:
     text: str
     zeilenende: str
     kopf: Datensatz
-    #: Pflichtspalte -> Index in der Zeile
+    #: Gefundene Spalte (Pflichtspalte mit oder ohne Anhang, z. B.
+    #: „Sorgebe_Email2“) -> Index in der Zeile
     spalten: dict[str, int]
     #: Datenzeilen in Dateireihenfolge, ohne Kopfzeile
     datensaetze: list[Datensatz]
@@ -88,6 +94,14 @@ class CsvDatei:
 
     def wert(self, datensatz: Datensatz, spalte: str) -> str:
         return datensatz.felder[self.spalten[spalte]].wert
+
+    def wert_passend(self, datensatz: Datensatz, bedeutung: str, anhang: str) -> str:
+        """Wert der Spalte ``bedeutung`` mit demselben Anhang (z. B. der
+        Nachname zu „Sorgebe_Email2“), sonst einer anderen Variante."""
+        for name in [bedeutung + anhang] + [bedeutung + a for a in SPALTEN_ANHAENGE]:
+            if name in self.spalten:
+                return self.wert(datensatz, name)
+        return ""
 
     def mit_aenderungen(self, aenderungen: Mapping[tuple[int, str], str]) -> bytes:
         """Liefert den Dateiinhalt mit geänderten Werten.
@@ -120,6 +134,20 @@ class CsvDatei:
                 ) from None
         daten = "".join(stuecke).encode(self.kodierung)
         return (codecs.BOM_UTF8 if self.bom else b"") + daten
+
+
+def bedeutung(spalte: str) -> str:
+    """Pflichtspalte, für die eine gefundene Spalte steht:
+    „Sorgebe_Email2“ -> „Sorgebe_Email“."""
+    for anhang in SPALTEN_ANHAENGE:
+        if anhang and spalte.endswith(anhang) and spalte[: -len(anhang)] in PFLICHTSPALTEN:
+            return spalte[: -len(anhang)]
+    return spalte
+
+
+def anhang(spalte: str) -> str:
+    """Anhang einer gefundenen Spalte: „Sorgebe_Email2“ -> „2“."""
+    return spalte[len(bedeutung(spalte)) :]
 
 
 def pruefsumme(daten: bytes) -> str:
@@ -282,17 +310,22 @@ def _finde_spalten(kopf: Datensatz) -> dict[str, int]:
     spalten: dict[str, int] = {}
     fehlend, doppelt = [], []
     for spalte in PFLICHTSPALTEN:
-        treffer = [i for i, name in enumerate(namen) if name == spalte.casefold()]
-        if not treffer:
+        vorhanden = False
+        for name in (spalte + a for a in SPALTEN_ANHAENGE):
+            treffer = [i for i, n in enumerate(namen) if n == name.casefold()]
+            if len(treffer) > 1:
+                doppelt.append(name)
+            elif treffer:
+                spalten[name] = treffer[0]
+            vorhanden = vorhanden or bool(treffer)
+        if not vorhanden:
             fehlend.append(spalte)
-        elif len(treffer) > 1:
-            doppelt.append(spalte)
-        else:
-            spalten[spalte] = treffer[0]
 
     meldungen = []
     if fehlend:
-        meldungen.append("Folgende Spalten fehlen: " + ", ".join(fehlend) + ".")
+        meldungen.append(
+            "Folgende Spalten fehlen (mit oder ohne angehängte 2): " + ", ".join(fehlend) + "."
+        )
         if len(kopf.felder) == 1 and any(z in kopf.felder[0].wert for z in ",\t"):
             meldungen.append("Die Datei ist offenbar nicht mit Semikolon getrennt.")
     if doppelt:
