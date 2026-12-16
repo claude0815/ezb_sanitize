@@ -129,6 +129,7 @@ class Speichern(OrdnerTest):
         self.assertIn(["2026-01-31 14:15:00", "6", "01234", "Sorgebe_Telefon", "170 1234567", "+491701234567", "korrigiert"], zeilen)
         # Ein entfernter Zusatz wie „(Mutter)“ bleibt im Protokoll (und im Backup) erhalten.
         self.assertIn(["2026-01-31 14:15:00", "7", "00001", "Sorgebe_Telefon", "0170 1234567 (Mutter)", "+491701234567", "automatisch"], zeilen)
+        self.assertIn(["2026-01-31 14:15:00", "8", "00002", "Sorgebe_Telefon", "123456", "+49421123456", "automatisch"], zeilen)
         self.assertEqual({z[6] for z in zeilen[1:]}, {Art.AUTOMATISCH, Art.KORRIGIERT, Art.GELEERT, Art.UNVERAENDERT})
         self.assertFalse(any(z[1] in ("10", "11") for z in zeilen[1:]), "Werte ohne Änderung nicht protokolliert")
 

@@ -120,6 +120,9 @@ Buchstaben, höchstens 64 Zeichen vor dem `@` und 254 Zeichen insgesamt.
 2. `00` am Anfang wird zu `+`.
 3. Eine einzelne `0` am Anfang wird zu `+49`.
 4. Eine `0` direkt nach `+49` wird entfernt.
+5. Eine Nummer ohne `0` und ohne `+` am Anfang ist eine Bremer Ortsnummer:
+   `123456` wird zu `+49421123456`, `421 123456` (Vorwahl ohne 0) zu
+   `+49421123456`. Das gilt nur, wenn die Ortsnummer 5 bis 8 Ziffern hat.
 
 Zusätze in Buchstaben wie `(Mutter)`, `Tel.:` oder `privat` werden ohne
 Rückfrage entfernt, wenn daneben genau eine eindeutige Nummer steht:
@@ -138,10 +141,13 @@ Nachgefragt wird, wenn
 - die beiden Nullen eines `00` durch andere Zeichen getrennt sind
   (`0 0421 123456`).
 
-Nummern ohne `0` und ohne `+` am Anfang erhalten nie automatisch `+49`.
+Längere Nummern ohne `0` und ohne `+` werden nicht ergänzt, denn das sind meist
+Mobilnummern ohne 0 (`170 1234567`) oder Nummern mit Ländervorwahl ohne `+`
+(`49 170 1234567`). Für sie gibt es eine Rückfrage mit Vorschlag.
 
-Ländervorwahl und Längengrenzen stehen als Konstanten am Anfang von
-`kontaktbereinigung/regeln.py`.
+Ländervorwahl, Ortsvorwahl und Längengrenzen stehen als Konstanten am Anfang
+von `kontaktbereinigung/regeln.py`. Mit `ORTSVORWAHL = ""` lässt sich das
+Ergänzen der Ortsvorwahl abschalten.
 
 ## Annahmen
 
@@ -160,10 +166,16 @@ In der Anforderung mit (A) markierte Punkte wurden so umgesetzt:
 - Schließen des Fensters während der Rückfragen oder in der Zusammenfassung
   wirkt wie „Abbrechen und später weitermachen“.
 
-Abweichend von der Anforderung (so gewünscht): Buchstaben in einem
-Telefonfeld führen nicht mehr in jedem Fall zu einer Rückfrage. Steht neben
-dem Text genau eine eindeutige Nummer, wird der Text ohne Rückfrage entfernt
-(siehe „Regeln im Überblick“).
+Abweichend von der Anforderung (so gewünscht):
+
+- Buchstaben in einem Telefonfeld führen nicht mehr in jedem Fall zu einer
+  Rückfrage. Steht neben dem Text genau eine eindeutige Nummer, wird der Text
+  ohne Rückfrage entfernt.
+- Nummern ohne `0` und ohne `+` am Anfang erhalten ohne Rückfrage `+49421`,
+  solche, die mit `421` beginnen, `+49`. Voraussetzung ist eine Ortsnummer mit
+  5 bis 8 Ziffern.
+
+Details stehen unter „Regeln im Überblick“.
 
 Zusätzlich getroffene Entscheidungen:
 

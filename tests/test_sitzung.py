@@ -24,9 +24,9 @@ def alle_beantworten(sitzung: Sitzung) -> None:
 class Pruefen(unittest.TestCase):
     def test_anzahlen(self):
         s = oeffnen()
-        self.assertEqual(len(s.automatisch), 10)
-        self.assertEqual(len(s.rueckfragen), 13)
-        self.assertEqual(s.offene, 13)
+        self.assertEqual(len(s.automatisch), 11)
+        self.assertEqual(len(s.rueckfragen), 12)
+        self.assertEqual(s.offene, 12)
 
     def test_reihenfolge_und_angaben(self):
         s = oeffnen()
@@ -133,7 +133,7 @@ class Protokoll(unittest.TestCase):
         eintraege = s.protokoll()
         arten = {e.art for e in eintraege}
         self.assertEqual(arten, {Art.AUTOMATISCH, Art.KORRIGIERT, Art.GELEERT, Art.UNVERAENDERT})
-        self.assertEqual(len(eintraege), 10 + 13)
+        self.assertEqual(len(eintraege), 11 + 12)
         self.assertEqual([(e.zeile, e.spalte) for e in eintraege][:3], [
             (2, "Sorgebe_Telefon"), (2, "Sorgebe_Mobil"), (3, "Sorgebe_Email"),
         ])
@@ -145,9 +145,9 @@ class Protokoll(unittest.TestCase):
         s.unveraendert_lassen()
         alle_beantworten(s)
         anzahl = s.anzahlen()
-        self.assertEqual(anzahl[Art.AUTOMATISCH], 10)
+        self.assertEqual(anzahl[Art.AUTOMATISCH], 11)
         self.assertEqual(anzahl[Art.UNVERAENDERT], 1)
-        self.assertEqual(anzahl[Art.KORRIGIERT] + anzahl[Art.GELEERT], 12)
+        self.assertEqual(anzahl[Art.KORRIGIERT] + anzahl[Art.GELEERT], 11)
         self.assertEqual(anzahl["offen"], 0)
 
 
